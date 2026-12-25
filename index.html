@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spectral Tones — Harmonic Calculus &amp; Microtonal Studio</title>
+
+  <!-- Tailwind CSS CDN & Google Fonts (Inter + JetBrains Mono) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #060913;
+      color: #e2e8f0;
+      /* Full horizontal & vertical scroll access across split-pane and mobile viewports */
+      overflow-x: auto;
+      overflow-y: auto;
+      user-select: none;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    ::-webkit-scrollbar {
+      width: 9px;
+      height: 9px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1020;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334669;
+      border-radius: 9999px;
+      border: 1px solid #141d33;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #4d6a9e;
+    }
+    input[type="range"] {
+      accent-color: #22d3ee;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+    /* Publication-grade Print / Save-as-PDF layout for the 24-EDO Research Paper */
+    @media print {
+      :root { color-scheme: light; }
+      html, body {
+        background: #ffffff !important;
+        color: #1c1917 !important;
+        overflow: visible !important;
+        user-select: text !important;
+      }
+      body > header,
+      body > section,
+      body > main,
+      .no-print {
+        display: none !important;
+      }
+      #researchPaperModal {
+        display: block !important;
+        position: static !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+      #researchPaperDialog {
+        max-width: none !important;
+        max-height: none !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+      .paper-avoid-break {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+
+  <!-- TOP STUDIO HEADER: BRANDING, TRANSPORT, FFT, PRESETS, I/O & SIDEBAR TOGGLE -->
+  <header class="shrink-0 border-b border-slate-800/90 bg-slate-900/95 backdrop-blur px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-400 via-indigo-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-cyan-500/20 font-bold text-slate-950 text-sm shrink-0">
+        ∇
+      </div>
+      <div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <h1 class="text-xs sm:text-sm font-bold tracking-tight text-white leading-none">
+            Spectral Tones <span class="text-cyan-400 font-semibold">— Microtonal &amp; Harmonic Calculus Studio</span>
+          </h1>
+          <span id="pianoStatusBadge" class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800/90 border border-slate-700 text-cyan-300 mono">🎹 Yamaha C5</span>
+          <span id="importedScoreBadge" class="hidden text-[10px] px-1.5 py-0.5 rounded-md bg-fuchsia-950/80 border border-fuchsia-600/50 text-fuchsia-200 mono truncate max-w-[220px]"></span>
+        </div>
+        <p class="text-[10px] text-slate-400 mt-0.5">
+          Continuous Pitch (p ∈ ℝ) • 20 Xenharmonic &amp; World Tunings • RTT Vals &amp; Commas • Full Orchestra HD • MusicXML
+        </p>
+      </div>
+    </div>
+
+    <!-- Transport & Live FFT -->
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button id="btnPlay" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs shadow shadow-emerald-500/20 transition flex items-center gap-1">
+        <span id="playIcon">▶</span> <span id="playLabel">Play</span>
+      </button>
+      <button id="btnStop" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium text-xs transition">
+        ■ Stop
+      </button>
+      <button id="btnLoop" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-medium text-xs transition">
+        🔁 Loop: Off
+      </button>
+      <button id="btnFollow" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 font-medium text-xs transition">
+        🎯 Follow
+      </button>
+      <button id="btnFit" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium text-xs transition" title="Fit entire score into view">
+        ⤢ Fit
+      </button>
+      <div class="flex items-center gap-2 bg-slate-950/90 border border-slate-800 rounded-lg px-2.5 py-1">
+        <span id="timeReadout" class="mono text-xs text-cyan-300 font-semibold">00.00s / 18.5s</span>
+        <canvas id="fftCanvas" class="w-16 h-5 rounded bg-slate-900/90" width="96" height="30"></canvas>
+      </div>
+    </div>
+
+    <!-- Presets, File I/O & Panel Toggle -->
+    <div class="flex flex-wrap items-center gap-1.5">
+      <select id="selectPreset" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-medium rounded-lg px-2 py-1.5 focus:outline-none cursor-pointer max-w-[245px]">
+        <optgroup label="Original Studio Showcases">
+          <option value="rhapsodyPiano" selected>1. Rhapsody Slide &amp; Yamaha C5 Piano</option>
+          <option value="spectralDawn">2. Spectral Dawn (Melody Shaper Showcase)</option>
+          <option value="mountainKing">3. Grieg: Mountain King (Accelerando)</option>
+          <option value="morningMood">4. Grieg: Morning Mood (Rubato Winds)</option>
+          <option value="odeToJoy">5. Beethoven: Ode to Joy (Expressive 4-Voice)</option>
+          <option value="brassWinds">6. Brass &amp; Sax Ensemble (Trumpet &amp; Alto Sax)</option>
+        </optgroup>
+        <optgroup label="Xenharmonic &amp; Non-Octave Showcases">
+          <option value="wilsonHexany">7. Erv Wilson {1,3,5,7} Hexany (Polytope)</option>
+          <option value="bohlenPierce">8. Bohlen-Pierce Tritave Odyssey (13-ED3)</option>
+        </optgroup>
+      </select>
+      <input id="fileImportInput" type="file" accept=".json,.musicxml,.xml,.mxl,application/json,application/xml,text/xml,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" class="hidden" />
+      <button id="btnImport" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition" title="Import .json Vector Score or MusicXML (.musicxml, .xml, .mxl)">
+        📂 Import
+      </button>
+      <button id="btnExport" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition" title="Export .json Score">
+        💾 .JSON
+      </button>
+      <button id="btnExportXml" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-fuchsia-500/40 text-fuchsia-200 text-xs font-medium transition" title="Export MusicXML (.musicxml) for Dorico or MuseScore">
+        🎼 .XML
+      </button>
+      <button id="btnRenderWav" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow shadow-indigo-600/20 transition">
+        <span id="wavBtnLabel">⬇ .WAV</span>
+      </button>
+      <button id="btnOpenPaper" class="px-2 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/50 text-amber-200 text-xs font-semibold transition" title="Open Printable 24-EDO Harmony & Alberti Bass Research Paper (Save as PDF)">
+        📖 Paper / PDF
+      </button>
+      <button id="btnToggleSidebar" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-300 text-xs font-semibold transition" title="Toggle Right Sidebar for Full-Width Canvas">
+        ◫ Panel
+      </button>
+    </div>
+  </header>
+
+  <!-- COMPOSING TOOLBAR: AUTHORING TOOLS, VOICE/INST, 20 MICROTONAL TUNINGS & ROOT -->
+  <section class="shrink-0 border-b border-slate-800/80 bg-slate-900/65 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div class="flex flex-wrap items-center gap-1.5">
+      <div class="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 gap-0.5">
+        <button data-tool="melodyShape" class="tool-btn px-2.5 py-1 rounded-md font-semibold bg-cyan-500 text-slate-950 transition">✨ Melody Shaper</button>
+        <button data-tool="chordSpray" class="tool-btn px-2.5 py-1 rounded-md font-medium text-amber-300 hover:bg-slate-800 transition" title="Click or drag on canvas to spray selected chord template!">🎹 Chord Spray</button>
+        <button data-tool="select" class="tool-btn px-2 py-1 rounded-md font-medium text-slate-300 hover:bg-slate-800 transition">↖ Select</button>
+        <button data-tool="pan" class="tool-btn px-2 py-1 rounded-md font-medium text-slate-300 hover:bg-slate-800 transition" title="Drag canvas to pan across time and pitch">✋ Pan</button>
+      </div>
+      <div class="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 gap-0.5">
+        <span class="text-[10px] text-slate-500 px-1.5 hidden sm:inline">Primitives:</span>
+        <button data-tool="step" class="tool-btn px-2 py-1 rounded-md text-slate-300 hover:bg-slate-800 transition">Step</button>
+        <button data-tool="ramp" class="tool-btn px-2 py-1 rounded-md text-slate-300 hover:bg-slate-800 transition">Ramp</button>
+        <button data-tool="wave" class="tool-btn px-2 py-1 rounded-md text-slate-300 hover:bg-slate-800 transition">Wave</button>
+        <button data-tool="point" class="tool-btn px-2 py-1 rounded-md text-slate-300 hover:bg-slate-800 transition">Point</button>
+        <button data-tool="delta" class="tool-btn px-2 py-1 rounded-md text-slate-300 hover:bg-slate-800 transition">δ Punch</button>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex items-center gap-1">
+        <span class="text-[11px] text-slate-400">Voice:</span>
+        <select id="selectActiveVoice" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs font-semibold text-cyan-300">
+          <option value="0">V1 (Cyan)</option>
+          <option value="1">V2 (Amber)</option>
+          <option value="2">V3 (Violet)</option>
+          <option value="3">V4 (Emerald)</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-1">
+        <span class="text-[11px] text-slate-400">Inst:</span>
+        <select id="selectActiveInst" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs font-medium text-slate-100 max-w-[170px]">
+          <option value="100">100 — Yamaha C5 Grand Piano</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-1">
+        <span class="text-[11px] text-slate-400">Tuning:</span>
+        <select id="selectPitchGrid" class="bg-slate-800 border border-fuchsia-500/40 rounded-lg px-2 py-1 text-xs font-semibold text-fuchsia-300 max-w-[215px]">
+          <optgroup label="Equal Divisions of Octave (EDO)">
+            <option value="12-EDO" selected>12-EDO (100¢ Semitones)</option>
+            <option value="19-EDO">19-EDO (63.2¢ 1/3-Meantone)</option>
+            <option value="22-EDO">22-EDO (54.5¢ Pajara / Porcupine)</option>
+            <option value="24-EDO">24-EDO (50.0¢ Quarter-Tones)</option>
+            <option value="31-EDO">31-EDO (38.7¢ 1/4-Meantone Hub)</option>
+            <option value="53-EDO">53-EDO (22.6¢ Holderian Commas)</option>
+            <option value="72-EDO">72-EDO (16.7¢ Spectral 12th-Tone)</option>
+          </optgroup>
+          <optgroup label="Non-Octave Tritave (3/1 = 1902¢)">
+            <option value="13-ED3">13-ED3 (Bohlen-Pierce Chromatic)</option>
+            <option value="BP-Lambda">BP Lambda (9-Note Tritave Mode)</option>
+          </optgroup>
+          <optgroup label="Just Intonation, Polytopes &amp; MOS">
+            <option value="43-Partch">43-Tone Partch (11-Limit Diamond)</option>
+            <option value="Wilson-Hexany">Wilson {1,3,5,7} Hexany (2)4 CPS)</option>
+            <option value="Erlich-Decatonic">Erlich 22-EDO Decatonic (2L 8s)</option>
+            <option value="Porcupine-7">Porcupine 7-Note MOS (1L 6s)</option>
+            <option value="Miracle-10">Secor Miracle 10-Note (31-EDO)</option>
+          </optgroup>
+          <optgroup label="World Microtonal Traditions">
+            <option value="Maqam-Rast">Arabic Maqam Rast (11/9 Neutral)</option>
+            <option value="Persian-Dastgah">Persian Dastgah Shur (135¢ Koron)</option>
+            <option value="Shruti-22">Indian 22 Shrutis (Natyashastra)</option>
+            <option value="Gamelan-Slendro">Indonesian Gamelan Slendro (5)</option>
+            <option value="Gamelan-Pelog">Indonesian Gamelan Pelog (7)</option>
+          </optgroup>
+          <optgroup label="Unquantized Pitch Continuum">
+            <option value="free">Continuous ℝ (Unquantized)</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-1" title="1/1 Reference Root Pitch Class">
+        <span class="text-[11px] text-slate-400">1/1:</span>
+        <select id="selectRootPitch" class="bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1 text-xs font-semibold text-amber-300 mono">
+          <option value="0" selected>C</option><option value="1">C♯</option><option value="2">D</option>
+          <option value="3">E♭</option><option value="4">E</option><option value="5">F</option>
+          <option value="6">F♯</option><option value="7">G</option><option value="8">A♭</option>
+          <option value="9">A</option><option value="10">B♭</option><option value="11">B</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="flex items-center gap-1 text-[11px] text-slate-300">
+        <span>Vol</span>
+        <input id="sliderMasterVol" type="range" min="0" max="100" value="82" class="w-14" />
+      </label>
+      <label class="flex items-center gap-1 text-[11px] text-slate-300">
+        <span>Hall</span>
+        <input id="sliderReverb" type="range" min="0" max="85" value="34" class="w-14" />
+      </label>
+      <button id="btnClearScore" class="px-2 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-800/70 text-rose-200 text-[11px] font-medium transition">
+        Clear
+      </button>
+    </div>
+  </section>
+
+  <!-- MAIN WORKSPACE: ZERO OVERFLOW CLIPPING — FULL ACCESS ON SPLIT & WIDE SCREENS -->
+  <main class="flex-1 flex flex-col xl:flex-row min-h-0">
+
+    <!-- LEFT / CENTER STAGE: HORIZONTAL TIME SCROLL, 2D VECTOR PLANE & RUBATO STRIP -->
+    <div class="flex-1 flex flex-col min-w-0 xl:h-[calc(100vh-108px)] xl:min-h-[520px]">
+
+      <!-- Horizontal Time Scrollbar / Minimap -->
+      <div class="h-8 shrink-0 border-b border-slate-800/90 bg-slate-950 relative flex items-center px-2 gap-2">
+        <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold shrink-0">Time Scroll</span>
+        <div class="flex-1 h-5 rounded bg-slate-900 border border-slate-800/90 relative overflow-hidden" title="Click or drag horizontally to scroll across timeline">
+          <canvas id="minimapCanvas" class="w-full h-full cursor-ew-resize"></canvas>
+        </div>
+        <span id="cursorCoordReadout" class="mono text-[10px] text-slate-300 shrink-0 hidden md:inline">t=0.00s • p=4.0000 (C4 • 261.6Hz)</span>
+      </div>
+
+      <!-- 2D Pitch-Time Vector Plane + Right-Edge Vertical Pitch Scrollbar & Zoom Controls -->
+      <div id="canvasStageWrap" class="h-[430px] sm:h-[490px] xl:h-auto xl:flex-1 relative bg-[#070b17] overflow-hidden min-h-[340px]">
+        <canvas id="scoreCanvas" class="w-full h-full"></canvas>
+
+        <!-- Tool Hint Banner -->
+        <div id="toolHintBanner" class="pointer-events-none absolute top-7 left-16 right-10 sm:right-auto bg-slate-900/85 border border-slate-700/80 rounded-lg px-2.5 py-1 text-[11px] text-slate-300 shadow-lg sm:max-w-[76%]">
+          <span class="text-cyan-400 font-semibold">Melody Shaper:</span> Click for an individual note (or drag to stretch). Use floating HUD for Sustain, Angle, Bezier, Warble &amp; Audition.
+        </div>
+
+        <!-- Bottom-Left Live Microtonal Telemetry Pill -->
+        <div id="harmonicTelemetryPill" class="pointer-events-none absolute bottom-2.5 left-16 bg-slate-950/90 border border-slate-800/90 rounded-lg px-2.5 py-1 text-[10px] mono text-slate-300 shadow flex flex-wrap items-center gap-2 max-w-[68%]">
+          <span class="text-fuchsia-300 font-semibold" id="teleGridName">12-EDO</span>
+          <span class="text-slate-500">|</span>
+          <span id="teleRatioInfo">vs 1/1: ≈1/1 (0.0¢ • 3-limit • Tenney HD 0.00)</span>
+        </div>
+
+        <!-- Dedicated Vertical Pitch Scrollbar (Right Edge of Canvas) -->
+        <div class="absolute top-7 bottom-12 right-1.5 w-5 flex flex-col items-center bg-slate-900/90 border border-slate-700/80 rounded-lg py-1 z-10 shadow" title="Drag vertically to scroll across pitch registers (C1 – F♯7)">
+          <span class="text-[8px] mono text-slate-400 leading-none mb-0.5">Hi</span>
+          <canvas id="pitchScrollCanvas" class="w-3.5 flex-1 rounded cursor-ns-resize"></canvas>
+          <span class="text-[8px] mono text-slate-400 leading-none mt-0.5">Lo</span>
+        </div>
+
+        <!-- Dedicated Zoom Buttons -->
+        <div class="absolute bottom-2.5 right-8 flex items-center gap-1 bg-slate-900/90 border border-slate-700/80 rounded-lg p-1 z-10 text-[10px] mono shadow">
+          <button id="btnZoomTimeIn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300" title="Zoom Time In">T+</button>
+          <button id="btnZoomTimeOut" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300" title="Zoom Time Out">T−</button>
+          <button id="btnZoomPitchIn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-fuchsia-300" title="Zoom Pitch In">P+</button>
+          <button id="btnZoomPitchOut" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-fuchsia-300" title="Zoom Pitch Out">P−</button>
+        </div>
+
+        <!-- Toast Notification Banner -->
+        <div id="toastBanner" class="pointer-events-none transition-opacity duration-300 absolute top-7 right-9 bg-cyan-500/95 text-slate-950 font-semibold text-xs px-3 py-1.5 rounded-lg shadow-lg z-30 opacity-0"></div>
+
+        <!-- Floating Melody Shaper HUD -->
+        <div id="melodyShaperHud" class="absolute z-20 bg-slate-900/95 backdrop-blur border border-cyan-500/50 rounded-xl p-1.5 shadow-2xl shadow-black/70 flex flex-wrap items-center gap-1 max-w-[85vw] hidden">
+          <button id="hudBtnHoriz" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-cyan-200">↔ Sustain</button>
+          <button id="hudBtnAngle" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-amber-200">↗ Angle</button>
+          <button id="hudBtnBezier" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-fuchsia-200">⌒ Bezier</button>
+          <button id="hudBtnWarble" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-violet-200">〰 Warble</button>
+          <button id="hudBtnAudition" class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold">▶ Audition</button>
+          <button id="hudBtnDelete" class="px-2 py-1 rounded-lg bg-rose-950/90 hover:bg-rose-800 text-rose-200 text-[11px] font-semibold">✕</button>
+        </div>
+
+        <!-- Floating Chord & Group Transform HUD (Stays active when a chord/group is sprayed or selected!) -->
+        <div id="groupTransformHud" class="absolute z-20 bg-slate-900/95 backdrop-blur border border-emerald-400/60 rounded-xl p-1.5 shadow-2xl shadow-black/70 flex flex-wrap items-center gap-1 max-w-[90vw] hidden">
+          <span id="groupHudCountBadge" class="text-[10px] mono font-bold px-2 py-0.5 rounded-md bg-emerald-950 border border-emerald-600/50 text-emerald-300">Group</span>
+          <button id="ghudInvDown" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-[11px] font-semibold text-cyan-200" title="Invert Chord Group Down ([)">▾ Inv</button>
+          <button id="ghudInvUp" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-[11px] font-semibold text-cyan-200" title="Invert Chord Group Up (])">▴ Inv</button>
+          <button id="ghudOctDown" class="px-1.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10.5px] mono text-slate-200" title="Transpose Down 1 Octave">−Oct</button>
+          <button id="ghudStepDown" class="px-1.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-fuchsia-500/40 text-[10.5px] mono text-fuchsia-200" title="Transpose Down 1 Grid Step (↓)">−Step</button>
+          <button id="ghudStepUp" class="px-1.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-fuchsia-500/40 text-[10.5px] mono text-fuchsia-200" title="Transpose Up 1 Grid Step (↑)">+Step</button>
+          <button id="ghudOctUp" class="px-1.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10.5px] mono text-slate-200" title="Transpose Up 1 Octave">+Oct</button>
+          <button id="ghudCloneNext" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-[11px] font-semibold text-amber-200" title="Clone chord to next beat">⧉ Next</button>
+          <button id="ghudAudition" class="px-2 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold">▶</button>
+          <button id="ghudDelete" class="px-2 py-1 rounded-lg bg-rose-950/90 hover:bg-rose-800 text-rose-200 text-[11px] font-semibold">✕</button>
+        </div>
+
+        <!-- Self-Checking Modular Build Diagnostic Overlay (Auto-hidden when all modules load) -->
+        <div id="moduleBootOverlay" class="hidden absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="max-w-md w-full bg-slate-900 border border-cyan-500/40 rounded-2xl p-4 shadow-2xl space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 flex items-center justify-center font-bold text-xs">∇</span>
+                <h3 class="text-xs font-bold text-white">Modular Studio — File Loader Status</h3>
+              </div>
+              <button id="btnDismissBootOverlay" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">Hide</button>
+            </div>
+            <p class="text-[11px] text-slate-300 leading-relaxed">
+              Place all <code class="text-cyan-300 mono">.js</code> module files in the <strong class="text-amber-300">same folder</strong> right next to <code class="text-cyan-300 mono">index.html</code>. Once all modules are present, this checklist disappears automatically.
+            </p>
+            <div id="moduleChecklist" class="space-y-1 text-[11px] mono"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Global Rubato & Accelerando Curve Strip τ(t) -->
+      <div class="h-20 shrink-0 border-t border-slate-800/90 bg-slate-950/95 flex flex-col">
+        <div class="flex items-center justify-between px-3 py-0.5 border-b border-slate-800/60 text-[10px]">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-amber-300 uppercase tracking-wider">Global Tempo / Rubato Curve τ(t)</span>
+            <span class="text-slate-500 hidden sm:inline">Click strip to add node • Drag vertically (0.4× – 2.2×) • Double-click node to remove</span>
+          </div>
+          <button id="btnResetTempo" class="text-slate-400 hover:text-white px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800">Reset 1.00×</button>
+        </div>
+        <div class="flex-1 relative">
+          <canvas id="tempoCanvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT STUDIO SIDEBAR: STICKY TABS + FULL SCROLL ACCESS -->
+    <aside id="studioSidebar" class="w-full xl:w-[385px] shrink-0 border-t xl:border-t-0 xl:border-l border-slate-800/90 bg-slate-900/85 flex flex-col xl:h-[calc(100vh-108px)] xl:min-h-[520px] xl:overflow-y-auto">
+
+      <div class="sticky top-0 z-10 bg-slate-950/95 backdrop-blur border-b border-slate-800 px-2 py-2 flex items-center gap-1 text-[10.5px]">
+        <button data-stab="compose" class="stab-btn flex-1 py-1 px-1.5 rounded-lg font-semibold bg-fuchsia-500/20 border border-fuchsia-400/60 text-fuchsia-200 transition">🎹 Compose</button>
+        <button data-stab="xen" class="stab-btn flex-1 py-1 px-1.5 rounded-lg font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 transition">🧬 Xen</button>
+        <button data-stab="inspect" class="stab-btn flex-1 py-1 px-1.5 rounded-lg font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 transition">🎛 Edit</button>
+        <button data-stab="timbre" class="stab-btn flex-1 py-1 px-1.5 rounded-lg font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 transition">🌊 Timbre</button>
+        <button data-stab="all" class="stab-btn py-1 px-1.5 rounded-lg font-medium bg-slate-900 border border-slate-800 text-slate-400 hover:bg-slate-800 transition">All</button>
+      </div>
+
+      <div class="p-2.5 pb-12 space-y-2.5">
+
+        <!-- TAB 0: 24-EDO & MICROTONAL COMPOSER CENTER (CHORD SPRAYER, ALBERTI BASS & PROGRESSIONS) -->
+        <div id="panelComposer" class="space-y-2.5"></div>
+
+        <!-- TAB A: XENHARMONIC TUNING & RTT TEMPERAMENT LAB -->
+        <div id="panelXenLab" class="hidden space-y-2.5">
+          <div class="bg-slate-950/90 border border-fuchsia-900/50 rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-fuchsia-400">Tuning &amp; Temperament Matrix</h2>
+              <span id="xenPeriodBadge" class="text-[10px] mono px-1.5 py-0.5 rounded bg-fuchsia-950 border border-fuchsia-700/50 text-fuchsia-200">2/1 (1200¢)</span>
+            </div>
+            <p id="xenSystemDesc" class="text-[11px] text-slate-300 leading-snug">
+              100¢ semitones. Good 3/2 fifths (-2.0¢), sharp 5/4 thirds (+13.7¢), and +31.2¢ error on harmonic 7/4.
+            </p>
+            <div id="xenValSection" class="space-y-1.5 pt-1 border-t border-slate-800/80">
+              <div class="flex items-center justify-between text-[10px] mono">
+                <span class="text-slate-400">Patent Val ⟨2,3,5,7,11,13]:</span>
+                <span id="xenPatentVal" class="text-cyan-300 font-semibold">⟨12, 19, 28, 34, 42, 44]</span>
+              </div>
+              <div id="xenPrimeErrors" class="grid grid-cols-3 gap-1 text-[10px] mono"></div>
+              <div class="pt-1">
+                <div class="text-[10px] text-slate-400 mb-1">RTT Comma Closure (0 = Closed Loop vs ±n Pump):</div>
+                <div id="xenCommaBadges" class="flex flex-wrap gap-1 text-[9.5px] mono"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB B: VECTOR INSPECTOR & POLY-TEMPO VOICES -->
+        <div id="panelInspector" class="hidden space-y-2.5">
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">Vector &amp; Shape Inspector</h2>
+              <span id="inspTypeBadge" class="text-[10px] mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">None</span>
+            </div>
+            <div id="inspEmptyMsg" class="text-[11px] text-slate-400 py-3 text-center border border-dashed border-slate-800 rounded-lg">
+              Click any vector or place a <span class="text-cyan-300">Melody Shape</span> on the canvas to edit its parameters.
+            </div>
+            <div id="inspControls" class="hidden space-y-2 text-xs">
+              <div id="inspMicroReadout" class="text-[10px] mono bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-fuchsia-300">C4 • ≈1/1 (0.0¢ • HD 0.00)</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-0.5">Voice Stream</label>
+                  <select id="inspVoice" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs">
+                    <option value="0">V1 (Cyan)</option><option value="1">V2 (Amber)</option>
+                    <option value="2">V3 (Violet)</option><option value="3">V4 (Emerald)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-0.5">Instrument (I)</label>
+                  <select id="inspInst" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs"></select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-0.5">Start t₀ (s)</label>
+                  <input id="inspT0" type="number" step="0.05" min="0" class="w-full mono bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs" />
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-0.5">End t₁ (s)</label>
+                  <input id="inspT1" type="number" step="0.05" min="0" class="w-full mono bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-0.5">Start Pitch p₀</label>
+                  <input id="inspP0" type="number" step="0.01" min="1" max="7.5" class="w-full mono bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs" />
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-0.5">End Pitch p₁</label>
+                  <input id="inspP1" type="number" step="0.01" min="1" max="7.5" class="w-full mono bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label class="text-[10px] text-slate-400 flex justify-between"><span>Vol A(t₀)</span><span id="inspA0Val" class="mono text-cyan-300">80</span></label>
+                  <input id="inspA0" type="range" min="5" max="100" value="80" class="w-full" />
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-400 flex justify-between"><span>Vol A(t₁)</span><span id="inspA1Val" class="mono text-cyan-300">80</span></label>
+                  <input id="inspA1" type="range" min="5" max="100" value="80" class="w-full" />
+                </div>
+              </div>
+              <div class="pt-1 border-t border-slate-800/80 space-y-1.5">
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label class="text-[10px] text-slate-400 flex justify-between"><span>Warble Rate</span><span id="inspRateVal" class="mono text-violet-300">5.5Hz</span></label>
+                    <input id="inspWarbleRate" type="range" min="1" max="16" step="0.2" value="5.5" class="w-full" />
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-400 flex justify-between"><span>Warble Depth</span><span id="inspDepthVal" class="mono text-violet-300">±0¢</span></label>
+                    <input id="inspWarbleDepth" type="range" min="0" max="0.25" step="0.004" value="0" class="w-full" />
+                  </div>
+                </div>
+                <div id="inspGrainWrap" class="hidden">
+                  <label class="text-[10px] text-slate-400 flex justify-between"><span>Grid Step Resolution</span><span id="inspGrainVal" class="mono text-amber-300">65 ms</span></label>
+                  <input id="inspGrain" type="range" min="0.025" max="0.35" step="0.005" value="0.065" class="w-full" />
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-1.5 pt-1">
+                <button id="inspBtnAudition" class="flex-1 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">▶ Audition</button>
+                <button id="inspBtnDup" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs">⧉ Copy</button>
+                <button id="inspBtnDel" class="px-2.5 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-800 border border-rose-800 text-rose-200 text-xs">🗑</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Poly-Tempo Voices (λ)</h2>
+              <span class="text-[10px] text-slate-500">4 Streams</span>
+            </div>
+            <div id="voicesContainer" class="space-y-1.5"></div>
+          </div>
+        </div>
+
+        <!-- TAB C: TIMBRE MUTATION & BALINESE OMBAK SHIMMER LAB -->
+        <div id="panelTimbre" class="hidden space-y-2.5">
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-fuchsia-400">Timbre &amp; Ombak Beating Lab</h2>
+              <button id="btnResetMutation" class="text-[10px] text-slate-400 hover:text-white px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800">Pure</button>
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 flex justify-between">
+                <span>Balinese Ombak Shimmer (Paired Δf)</span>
+                <span id="mutOmbakVal" class="mono text-cyan-300">0.0 Hz</span>
+              </label>
+              <input id="sliderMutOmbak" type="range" min="0" max="9" step="0.2" value="0" class="w-full" />
+              <p class="text-[9.5px] text-slate-500 mt-0.5">4–8 Hz cultivates gamelan pengumbang/pengisep acoustic waves across registers.</p>
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 flex justify-between"><span>Harmonic Skew</span><span id="mutSkewVal" class="mono text-fuchsia-300">0%</span></label>
+              <input id="sliderMutSkew" type="range" min="0" max="100" value="0" class="w-full" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 flex justify-between"><span>Inharmonic / Bell Detune</span><span id="mutDetuneVal" class="mono text-fuchsia-300">0%</span></label>
+              <input id="sliderMutDetune" type="range" min="0" max="100" value="0" class="w-full" />
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-400 flex justify-between"><span>Spectral Formant Shift</span><span id="mutFormantVal" class="mono text-fuchsia-300">0%</span></label>
+              <input id="sliderMutFormant" type="range" min="0" max="100" value="0" class="w-full" />
+            </div>
+            <button id="btnTameVibrato" class="w-full py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-violet-300 font-medium transition">
+              〰 Tame Heavy Score Vibrato
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+  </main>
+
+  <!-- =======================================================================
+       MODULAR SCRIPT SUITE (ALL FILES IN THE SAME FLAT FOLDER AS index.html)
+       Works offline via file:/// double-click AND on GitHub Pages!
+       ======================================================================= -->
+  <script defer src="./state-and-tunings.js"></script>
+  <script defer src="./instruments-dsp.js"></script>
+  <script defer src="./presets.js"></script>
+  <script defer src="./canvas-renderer.js"></script>
+  <script defer src="./composing-tools.js"></script>
+  <script defer src="./io-formats.js"></script>
+  <script defer src="./harmony-composer.js"></script>
+  <script defer src="./studio-main.js"></script>
+
+  <!-- Printable 24-EDO Conservatory Research Paper & PDF Export Modal -->
+  <div id="researchPaperModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
+    <div id="researchPaperDialog" class="max-w-4xl mx-auto bg-[#FCFBF8] text-stone-900 border border-stone-300 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="no-print sticky top-0 z-10 bg-stone-900 text-stone-100 px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-stone-700">
+        <div>
+          <h3 class="text-xs sm:text-sm font-bold text-amber-300">24-EDO Harmony, Voice Leading &amp; Alberti Bass — Conservatory Monograph</h3>
+          <p class="text-[11px] text-stone-300">Click "Print / Save as PDF" and choose "Save as PDF" in Chrome's print dialog.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnPrintResearchPdf" class="px-3.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs transition">
+            🖨 Print / Save as PDF
+          </button>
+          <button id="btnClosePaperModal" class="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200 text-xs font-semibold transition">
+            ✕ Close
+          </button>
+        </div>
+      </div>
+      <div id="researchPaperPrintRoot" class="p-6 sm:p-10"></div>
+    </div>
+  </div>
+
+  <!-- Boot Diagnostic Verification: Only appears if any .js module file is missing -->
+  <script>
+    window.addEventListener("load", () => {
+      try {
+        const expectedModules = [
+          { file: "state-and-tunings.js", label: "Pass 1 • State & 20 Microtonal Tunings" },
+          { file: "instruments-dsp.js",   label: "Pass 2 • Full Orchestra HD DSP & Sample Banks" },
+          { file: "presets.js",           label: "Pass 2 • 8 Orchestral & Xenharmonic Presets" },
+          { file: "canvas-renderer.js",   label: "Pass 3 • 2D Vector Canvas, Scrollbars & FFT" },
+          { file: "composing-tools.js",   label: "Pass 3 • Melody Shaper, Group Edit & Inspector" },
+          { file: "io-formats.js",        label: "Pass 4 • JSON, MusicXML & Stereo .WAV Engine" },
+          { file: "harmony-composer.js",  label: "Pass 5 • Chord Sprayer, Alberti & PDF Treatise" },
+          { file: "studio-main.js",       label: "Pass 4 • Master Transport & Studio Coordinator" }
+        ];
+
+        const registry = (window.ST && window.ST.loadedModules) ? window.ST.loadedModules : {};
+        const allReady = expectedModules.every(m => Boolean(registry[m.file]));
+
+        // Populate Xen Matrix & Instrument selects immediately if Pass 1 core is loaded
+        if (registry["state-and-tunings.js"] && !allReady && window.ST) {
+          const actInst = document.getElementById("selectActiveInst");
+          const inspInst = document.getElementById("inspInst");
+          if (actInst) actInst.innerHTML = window.ST.buildInstOptionsHtml(window.ST.state.activeInst);
+          if (inspInst) inspInst.innerHTML = window.ST.buildInstOptionsHtml(window.ST.state.activeInst);
+        }
+
+        if (!allReady) {
+          const overlay = document.getElementById("moduleBootOverlay");
+          const listEl = document.getElementById("moduleChecklist");
+          const dismissBtn = document.getElementById("btnDismissBootOverlay");
+
+          if (listEl) {
+            listEl.innerHTML = expectedModules.map(m => {
+              const ok = Boolean(registry[m.file]);
+              const cls = ok
+                ? "bg-emerald-950/70 border-emerald-600/50 text-emerald-300"
+                : "bg-slate-950/80 border-slate-800 text-slate-400";
+              return `<div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg border ${cls}">
+                <span>${ok ? "✓" : "○"} ${m.file}</span>
+                <span class="text-[10px] opacity-80">${ok ? "Loaded" : "Pending"}</span>
+              </div>`;
+            }).join("");
+          }
+
+          if (overlay) overlay.classList.remove("hidden");
+          if (dismissBtn && overlay) {
+            dismissBtn.onclick = () => overlay.classList.add("hidden");
+          }
+        }
+      } catch (err) {
+        console.error("Boot check error:", err);
+      }
+    });
+  </script>
+</body>
+</html>
